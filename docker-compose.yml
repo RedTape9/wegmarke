@@ -1,0 +1,48 @@
+name: wegmarke
+services:
+  app:
+    build: .
+    image: wegmarke:latest
+    restart: unless-stopped
+    ports: ["127.0.0.1:${APP_PORT:-3000}:3000"]
+    environment:
+      DATABASE_URL: postgres://wegmarke:${DB_PASSWORD:?fehlt in .env}@db:5432/wegmarke
+      APP_SECRET: ${APP_SECRET:?fehlt in .env}
+      SETUP_CODE: ${SETUP_CODE:?fehlt in .env}
+      PUSH_CONTACT: ${PUSH_CONTACT:-mailto:admin@example.com}
+      TRUST_PROXY: "true"
+      OPEN_NOTEBOOK_URL: http://open_notebook:5055
+      OPEN_NOTEBOOK_PASSWORD: ${OPEN_NOTEBOOK_PASSWORD:?fehlt in .env}
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: wegmarke, POSTGRES_DB: wegmarke, POSTGRES_PASSWORD: "${DB_PASSWORD:?fehlt in .env}" }
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U wegmarke"], interval: 5s, retries: 20 }
+
+  # Open Notebook hat absichtlich keine offenen Ports. Nur der App-Server erreicht es.
+  open_notebook:
+    image: lfnovo/open_notebook:v1-latest
+    restart: unless-stopped
+    environment:
+      OPEN_NOTEBOOK_PASSWORD: ${OPEN_NOTEBOOK_PASSWORD}
+      OPEN_NOTEBOOK_ENCRYPTION_KEY: ${OPEN_NOTEBOOK_ENCRYPTION_KEY:?fehlt in .env}
+      SURREAL_URL: ws://surrealdb:8000/rpc
+      SURREAL_USER: root
+      SURREAL_PASSWORD: ${SURREAL_PASSWORD:?fehlt in .env}
+      SURREAL_NAMESPACE: open_notebook
+      SURREAL_DATABASE: open_notebook
+    volumes: ["notebook:/app/data"]
+    depends_on: [surrealdb]
+
+  surrealdb:
+    image: surrealdb/surrealdb:v2
+    restart: unless-stopped
+    user: root
+    command: ["start", "--log", "info", "--user", "root", "--pass", "${SURREAL_PASSWORD}", "rocksdb:/mydata/mydatabase.db"]
+    volumes: ["surreal:/mydata"]
+
+volumes: { db: {}, notebook: {}, surreal: {} }
