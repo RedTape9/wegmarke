@@ -1,5 +1,5 @@
 import { dayInZone, reminderDays, reminderText } from '@wegmarke/core';
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 import { settingsOf } from './data.ts';
 import type { Db } from './db.ts';
 

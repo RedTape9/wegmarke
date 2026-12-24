@@ -46,5 +46,10 @@ export function bookAttempt(state: ReviewState | null, x: AttemptFact): ReviewSt
   const card = scheduler.next(state?.card ?? createEmptyCard(now), now, rating).card;
   return { due: new Date(card.due).toISOString().slice(0, 10), card };
 }
+/** Nächster Termin. Wer eine Einstufungsfrage noch nicht wusste, sieht sie erst nach der Lektion wieder. */
+export function nextDue(attempts: AttemptFact[], o: { placement: boolean; lessonDone: boolean }): Day | null {
+  if (o.placement && !o.lessonDone && !attempts.some(a => a.correct && a.helpLevel === 0 && !a.disputed)) return null;
+  return replay(attempts)?.due ?? null;
+}
 export const replay = (attempts: AttemptFact[]): ReviewState | null =>
   [...attempts].sort((x, y) => x.at.localeCompare(y.at)).reduce<ReviewState | null>(bookAttempt, null);

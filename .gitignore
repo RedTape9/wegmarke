@@ -8,3 +8,4 @@ apps/web/android/local.properties
 apps/web/android/app/src/main/assets/public
 apps/web/android/capacitor-cordova-android-plugins
 test-results
+e2e/bilder

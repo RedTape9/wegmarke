@@ -36,7 +36,7 @@ export class Mentor {
     const [u] = await this.db.q('SELECT settings FROM users WHERE id=$1', [userId]);
     const s = settingsOf(u?.settings), facts = await loadFacts(this.db, userId, s.zone);
     const [goal] = goalId ? await this.db.q('SELECT * FROM goals WHERE id=$1 AND user_id=$2', [goalId, userId]) : [];
-    const concepts = goalId ? await this.db.q('SELECT id,title FROM concepts WHERE goal_id=$1 AND user_id=$2 ORDER BY ord', [goalId, userId]) : [];
+    const concepts = goalId ? await this.db.q('SELECT c.id,c.title,c.known,l.done_on FROM concepts c LEFT JOIN lessons l ON l.concept_id=c.id WHERE c.goal_id=$1 AND c.user_id=$2 ORDER BY c.ord', [goalId, userId]) : [];
     const items = goalId ? await this.db.q('SELECT i.id,i.concept_id FROM items i JOIN concepts c ON c.id=i.concept_id WHERE c.goal_id=$1 AND i.user_id=$2', [goalId, userId]) : [];
     const mistakes = await this.db.q('SELECT misconception FROM attempts WHERE user_id=$1 AND misconception IS NOT NULL AND NOT disputed ORDER BY at DESC LIMIT 5', [userId]);
     const diaryOn = withDiary && s.mentorReadsDiary;
@@ -53,7 +53,7 @@ ${data('fakten', {
       name: s.name || undefined, heute: facts.today,
       ziel: goal ? { titel: goal.title, warum: goal.why, termin: goal.deadline, hindernis: goal.obstacle, wennDannPlan: goal.if_then } : undefined,
       dieseWoche: goal ? weekProgress(facts.units, facts.today, goal.weekly_target) : undefined,
-      themen: concepts.map(c => ({ titel: c.title, stand: conceptStatus(items.filter(i => i.concept_id === c.id).map(i => facts.mastery.get(i.id)?.status ?? 'neu')) })),
+      themen: concepts.map(c => ({ titel: c.title, stand: !c.known && !c.done_on ? 'neu' : conceptStatus(items.filter(i => i.concept_id === c.id).map(i => facts.mastery.get(i.id)?.status ?? 'neu')) })),
       haeufigeIrrtuemer: mistakes.map(m => m.misconception), deineNotizen: notes.map(n => n.text),
     })}
 ${diary.length ? data('tagebuch', diary.map(d => ({ tag: d.day, text: d.text.slice(0, 1500) }))) : ''}

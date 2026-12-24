@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addDays, bookAttempt, buildMonth, buildSession, buildWeekPlan, conceptStatus, dayInZone, diffDays, gradeLocally, itemMastery,
+  addDays, bookAttempt, buildMonth, buildSession, buildWeekPlan, conceptStatus, nextDue, unitsFrom, dayInZone, diffDays, gradeLocally, itemMastery,
   leaksAnswer, pickStory, reminderDays, reminderText, stories, unitKind, visibleToMentor, weekProgress, weekStart,
   type AttemptFact,
 } from '../src/index.ts';
@@ -108,6 +108,20 @@ describe('Kalender', () => {
     expect(unitKind(3, false)).toBe('mini');
     expect(unitKind(3, true)).toBe('full');
     expect(unitKind(8, false)).toBe('full');
+  });
+});
+
+describe('Einstufung', () => {
+  it('zählt nicht als Lerntag, spätere Antworten schon', () => {
+    const f = (itemId: string, day: string, n = 0) => ({ itemId, day, at: `${day}T10:0${n}:00Z` }), p = new Set(['a', 'b', 'c']);
+    const first = ['a', 'b', 'c'].map((i, n) => f(i, '2026-01-01', n));
+    expect(unitsFrom(first, new Set(), p)).toEqual([]);
+    expect(unitsFrom([...first, ...['a', 'b', 'c'].map(i => f(i, '2026-01-05'))], new Set(), p)).toEqual([{ day: '2026-01-05', kind: 'mini' }]);
+  });
+  it('stellt nicht gewusste Fragen erst nach der Lektion wieder', () => {
+    expect(nextDue([a('2026-01-01', false)], { placement: true, lessonDone: false })).toBeNull();
+    expect(nextDue([a('2026-01-01', false)], { placement: true, lessonDone: true })).toBe('2026-01-02');
+    expect(nextDue([a('2026-01-01', true)], { placement: true, lessonDone: false })).toBe('2026-01-04');
   });
 });
 

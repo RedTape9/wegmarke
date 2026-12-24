@@ -1,23 +1,21 @@
 import {
-  buildWeekPlan, conceptStatus, dayInZone, diffDays, gradeLocally, itemMastery, replay, unitKind,
+  buildWeekPlan, conceptStatus, dayInZone, diffDays, gradeLocally, itemMastery, nextDue, unitsFrom,
   type AttemptFact, type Day, type ItemKind, type Tone, type Unit,
 } from '@wegmarke/core';
 import { z } from 'zod';
 import type { Db, Row } from './db.ts';
 import { notFound, UserError } from './errors.ts';
 
-export const settingsSchema = z.object({
-  name: z.string().trim().max(60).default(''),
-  tone: z.enum(['ruhig', 'locker', 'fordernd']).default('locker') satisfies z.ZodType<Tone, any>,
-  zone: z.string().max(60).default('Europe/Berlin'),
-  reminderTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default('18:00'),
-  reminderDevice: z.string().max(80).nullable().default(null),
-  reminderKind: z.enum(['android', 'web']).nullable().default(null),
-  mentorReadsDiary: z.boolean().default(true),
-  maxReviews: z.number().int().min(3).max(50).default(15),
-});
+const settingsFields = {
+  name: z.string().trim().max(60), tone: z.enum(['ruhig', 'locker', 'fordernd']) satisfies z.ZodType<Tone>, zone: z.string().max(60),
+  reminderTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), reminderDevice: z.string().max(80).nullable(), reminderKind: z.enum(['android', 'web']).nullable(),
+  mentorReadsDiary: z.boolean(), maxReviews: z.number().int().min(3).max(50),
+};
+const settingsPatch = z.object(settingsFields).partial(); // ohne Standardwerte, sonst setzt jede Änderung alles andere zurück
+const defaults = { name: '', tone: 'locker', zone: 'Europe/Berlin', reminderTime: '18:00', reminderDevice: null, reminderKind: null, mentorReadsDiary: true, maxReviews: 15 } as const;
+export const settingsSchema = z.object(settingsFields);
 export type Settings = z.infer<typeof settingsSchema>;
-export const settingsOf = (raw: unknown): Settings => settingsSchema.parse(raw ?? {});
+export const settingsOf = (raw: unknown): Settings => settingsSchema.parse({ ...defaults, ...JSON.parse(JSON.stringify(raw ?? {})) });
 
 const uuid = z.uuid();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(d => !Number.isNaN(Date.parse(d)) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d));
@@ -37,7 +35,7 @@ export const opSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('comment.edit'), op: uuid, id: uuid, text: z.string().trim().min(1).max(4000) }),
   z.object({ type: z.literal('comment.delete'), op: uuid, id: uuid }),
   z.object({ type: z.literal('story.seen'), op: uuid, storyId: z.string().max(40), day }),
-  z.object({ type: z.literal('settings'), op: uuid, patch: settingsSchema.partial() }),
+  z.object({ type: z.literal('settings'), op: uuid, patch: settingsPatch }),
   z.object({ type: z.literal('goal.patch'), op: uuid, id: uuid, patch: z.object({ ...goalFields, archived: z.boolean() }).partial() }),
 ]);
 export type Op = z.infer<typeof opSchema>;
@@ -46,8 +44,8 @@ const fact = (r: Row): AttemptFact => ({ day: r.day, at: r.at, correct: r.correc
 
 export async function reschedule(db: Db, userId: string, itemId: string, retryOn?: Day) {
   const rows = await db.q('SELECT * FROM attempts WHERE user_id=$1 AND item_id=$2', [userId, itemId]);
-  const due = retryOn ?? replay(rows.map(fact))?.due ?? null;
-  await db.q('UPDATE items SET due=coalesce($3,due) WHERE user_id=$1 AND id=$2', [userId, itemId, due]);
+  const [i] = await db.q('SELECT i.placement, i.due, EXISTS (SELECT 1 FROM lessons l WHERE l.concept_id=i.concept_id AND l.done_on IS NOT NULL) AS lesson FROM items i WHERE i.user_id=$1 AND i.id=$2', [userId, itemId]);
+  await db.q('UPDATE items SET due=$3 WHERE user_id=$1 AND id=$2', [userId, itemId, retryOn ?? nextDue(rows.map(fact), { placement: i!.placement, lessonDone: i!.lesson }) ?? i!.due]);
 }
 
 /** Verarbeitet eine Änderung genau einmal, auch wenn das Gerät sie mehrfach schickt. */
@@ -114,7 +112,7 @@ export async function applyOp(db: Db, userId: string, o: Op): Promise<void> {
       case 'story.seen': await t.q('INSERT INTO seen_stories VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [userId, o.storyId, o.day]); break;
       case 'settings': {
         const [u] = await t.q('SELECT settings FROM users WHERE id=$1', [userId]);
-        await t.q('UPDATE users SET settings=$2 WHERE id=$1', [userId, JSON.stringify(settingsSchema.parse({ ...u!.settings, ...o.patch }))]);
+        await t.q('UPDATE users SET settings=$2 WHERE id=$1', [userId, JSON.stringify(settingsOf({ ...u!.settings, ...o.patch }))]);
         break;
       }
       case 'goal.patch': {
@@ -138,12 +136,10 @@ export interface Facts { units: Unit[]; mastery: Map<string, ReturnType<typeof i
 export async function loadFacts(db: Db, userId: string, zone: string): Promise<Facts> {
   const attempts = await db.q('SELECT * FROM attempts WHERE user_id=$1', [userId]);
   const lessonDays = new Set((await db.q('SELECT DISTINCT done_on FROM lessons WHERE user_id=$1 AND done_on IS NOT NULL', [userId])).map(r => r.done_on as Day));
-  const perItem = new Map<string, AttemptFact[]>(), perDay = new Map<Day, Set<string>>();
-  for (const a of attempts) {
-    perItem.set(a.item_id, [...(perItem.get(a.item_id) ?? []), fact(a)]);
-    perDay.set(a.day, (perDay.get(a.day) ?? new Set()).add(a.item_id));
-  }
-  const units = [...perDay].flatMap(([d, set]) => { const kind = unitKind(set.size, lessonDays.has(d)); return kind ? [{ day: d, kind }] : []; });
+  const placement = new Set((await db.q('SELECT id FROM items WHERE user_id=$1 AND placement', [userId])).map(r => r.id as string));
+  const perItem = new Map<string, AttemptFact[]>();
+  for (const a of attempts) perItem.set(a.item_id, [...(perItem.get(a.item_id) ?? []), fact(a)]);
+  const units = unitsFrom(attempts.map(a => ({ itemId: a.item_id, day: a.day, at: a.at })), lessonDays, placement);
   return { units, mastery: new Map([...perItem].map(([id, f]) => [id, itemMastery(f)])), today: dayInZone(new Date(), zone) };
 }
 
