@@ -80,6 +80,10 @@ describe('Lösung nicht verraten', () => {
     expect(leaksAnswer('Es sind 42 Stück', '42')).toBe(true);
     expect(leaksAnswer('Es sind 142 Stück', '42')).toBe(false);
     expect(leaksAnswer('Pflanzen wandeln mit Chlorophyll das Licht in chemische Energie um.', 'Pflanzen wandeln Licht mit Chlorophyll in chemische Energie um')).toBe(true);
+    for (const t of ['**Mitochondrium**', '_mitochondrium_', '- Mitochondrium', 'Mitochondrium-', '"MITOCHONDRIUM"']) expect([t, leaksAnswer(t, 'Mitochondrium')]).toEqual([t, true]);
+    expect(leaksAnswer('also x=3', '3')).toBe(true);
+    expect(leaksAnswer('es sind 3/4 davon', '3/4')).toBe(true);
+    expect(leaksAnswer('rechne mit 3', '-3')).toBe(false);
     expect(leaksAnswer('Welcher Teil der Zelle liefert Energie?', 'das Mitochondrium')).toBe(false);
   });
 });

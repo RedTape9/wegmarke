@@ -1,0 +1,24 @@
+/** Aufsteigende Migrationen. Bestehende Einträge nie ändern, nur neue anhängen. */
+export const migrations: string[] = [`
+CREATE TABLE users (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), email text UNIQUE NOT NULL, password_hash text NOT NULL, is_admin boolean NOT NULL DEFAULT false,
+  settings jsonb NOT NULL DEFAULT '{}', last_active text, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE sessions (token_hash text PRIMARY KEY, user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, expires_at timestamptz NOT NULL);
+CREATE TABLE invites (code_hash text PRIMARY KEY, created_by uuid NOT NULL REFERENCES users ON DELETE CASCADE, expires_at timestamptz NOT NULL, used boolean NOT NULL DEFAULT false);
+CREATE TABLE ai_config (user_id uuid PRIMARY KEY REFERENCES users ON DELETE CASCADE, provider text NOT NULL, key_enc text NOT NULL, model text NOT NULL, limit_usd numeric NOT NULL DEFAULT 5);
+CREATE TABLE ai_usage (id bigserial PRIMARY KEY, user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, at timestamptz NOT NULL DEFAULT now(), purpose text NOT NULL, tokens_in int NOT NULL, tokens_out int NOT NULL, cost_usd numeric NOT NULL, estimated boolean NOT NULL);
+CREATE TABLE goals (id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, title text NOT NULL, why text NOT NULL DEFAULT '', deadline text, minutes int NOT NULL DEFAULT 20,
+  weekdays jsonb NOT NULL DEFAULT '[]', weekly_target int NOT NULL DEFAULT 4, obstacle text NOT NULL DEFAULT '', if_then text NOT NULL DEFAULT '', archived boolean NOT NULL DEFAULT false, placement_done boolean NOT NULL DEFAULT false, notebook_id text, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE concepts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, goal_id uuid NOT NULL REFERENCES goals ON DELETE CASCADE, title text NOT NULL, summary text NOT NULL, ord int NOT NULL, known boolean NOT NULL DEFAULT false);
+CREATE TABLE lessons (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, concept_id uuid UNIQUE NOT NULL REFERENCES concepts ON DELETE CASCADE, curiosity_question text NOT NULL, curiosity_answer text NOT NULL, body text NOT NULL, example text NOT NULL, key_point text NOT NULL, refs jsonb NOT NULL DEFAULT '[]', done_on text);
+CREATE TABLE items (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, concept_id uuid NOT NULL REFERENCES concepts ON DELETE CASCADE, kind text NOT NULL, prompt text NOT NULL, options jsonb NOT NULL DEFAULT '[]', answer text NOT NULL, rubric text NOT NULL DEFAULT '', explanation text NOT NULL DEFAULT '', hint text NOT NULL DEFAULT '', step text NOT NULL DEFAULT '', refs jsonb NOT NULL DEFAULT '[]', placement boolean NOT NULL DEFAULT false, due text, ord int NOT NULL DEFAULT 0);
+CREATE TABLE attempts (id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, item_id uuid NOT NULL REFERENCES items ON DELETE CASCADE, at text NOT NULL, day text NOT NULL, response text NOT NULL, correct boolean, help_level int NOT NULL, confidence int NOT NULL, disputed boolean NOT NULL DEFAULT false, feedback text NOT NULL DEFAULT '', misconception text);
+CREATE INDEX ON attempts (user_id, item_id);
+CREATE TABLE sources (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, goal_id uuid NOT NULL REFERENCES goals ON DELETE CASCADE, remote_id text NOT NULL, title text NOT NULL, kind text NOT NULL, status text NOT NULL DEFAULT 'laeuft', created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE diary (id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, goal_id uuid REFERENCES goals ON DELETE SET NULL, day text NOT NULL, text text NOT NULL, private boolean NOT NULL DEFAULT false, dictated boolean NOT NULL DEFAULT false, version int NOT NULL DEFAULT 1, conflict_of uuid, updated_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE comments (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, entry_id uuid NOT NULL REFERENCES diary ON DELETE CASCADE, author text NOT NULL, audience text NOT NULL, text text NOT NULL, story_id text, created_at timestamptz NOT NULL DEFAULT now(), seq bigserial);
+CREATE TABLE seen_stories (user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, story_id text NOT NULL, day text NOT NULL, PRIMARY KEY (user_id, story_id));
+CREATE TABLE ops (user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, op_id uuid NOT NULL, PRIMARY KEY (user_id, op_id));
+CREATE TABLE push_subs (user_id uuid PRIMARY KEY REFERENCES users ON DELETE CASCADE, sub jsonb NOT NULL);
+CREATE TABLE push_log (user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, day text NOT NULL, PRIMARY KEY (user_id, day));
+CREATE TABLE server_config (key text PRIMARY KEY, value jsonb NOT NULL);
+`];

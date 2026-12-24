@@ -16,7 +16,8 @@ export function gradeLocally(item: { kind: ItemKind; answer: string }, response:
 }
 
 const FILLER = new Set('der die das den dem des ein eine einen einem einer eines und oder ist sind war mit in im an am auf zu zum zur von vom fuer als es sich nicht wird werden dass weil um the a an of to and or is are in on for'.split(' '));
-const words = (s: string) => normalize(s).split(' ').filter(w => w && !FILLER.has(w));
+/** Ohne Satz-, Rechen- und Formatzeichen, damit auch "x=3" oder "**Wort**" auffällt. */
+const words = (s: string) => normalize(s.replace(/[*_=<>/+~%]/g, ' ')).replace(/(^| )[-.]+(?= |\p{L})|[-.]+(?= |$)/gu, '$1').split(' ').filter(w => w && !FILLER.has(w));
 
 /** Verrät der Text die Lösung? Wörtlich oder durch fast alle tragenden Wörter. */
 export function leaksAnswer(text: string, answer: string): boolean {
