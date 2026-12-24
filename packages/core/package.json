@@ -1,0 +1,1 @@
+{ "name": "@wegmarke/core", "version": "0.1.0", "private": true, "license": "MIT", "type": "module", "main": "src/index.ts", "exports": { ".": "./src/index.ts" }, "dependencies": { "ts-fsrs": "^6.0.1" } }

@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+*.log
+apps/web/android/.gradle
+apps/web/android/**/build
+apps/web/android/local.properties
+apps/web/android/app/src/main/assets/public
+apps/web/android/capacitor-cordova-android-plugins
+test-results
