@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from 'node:crypto';
+import type { Db } from './db.ts';
 
 const COST: ScryptOptions = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const scrypt = (pw: string, salt: Buffer) => new Promise<Buffer>((ok, no) => scryptCb(pw.normalize('NFKC'), salt, 32, COST, (e, k) => e ? no(e) : ok(k)));
@@ -14,6 +15,14 @@ export async function hashPassword(pw: string) {
 export async function checkPassword(pw: string, stored: string) {
   const [salt, key] = stored.split(':').map(x => Buffer.from(x, 'base64'));
   return timingSafeEqual(await scrypt(pw, salt!), key!);
+}
+
+/** Notausgang für vergessene Passwörter, nur über die Befehlszeile des Betreibers. */
+export async function resetPassword(db: Db, email: string): Promise<string | null> {
+  const password = token().slice(0, 16), [u] = await db.q('UPDATE users SET password_hash=$2 WHERE email=$1 RETURNING id', [email.trim().toLowerCase(), await hashPassword(password)]);
+  if (!u) return null;
+  await db.q('DELETE FROM sessions WHERE user_id=$1', [u.id]);
+  return password;
 }
 
 const keyOf = (secret: string) => createHash('sha256').update(`wegmarke:${secret}`).digest();

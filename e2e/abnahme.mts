@@ -41,7 +41,7 @@ assert.equal(await b(phone, 'Lösung zeigen').count(), 0, 'Lösung darf vor dem 
 await answer(phone, '4'); await phone.getByText('Noch nicht ganz').waitFor(); await shot(phone, '09-hinweis'); await b(phone, 'Noch einmal, mit Hinweis').click(); await answer(phone, 'zwei'); await phone.getByText('Geschafft, mit Hinweis.').waitFor();
 step('Hinweis-Leiter, Lösung nicht vor eigenem Versuch');
 
-await desk.goto(s.url); await desk.getByLabel('E-Mail-Adresse').fill('sam@example.org'); await desk.getByLabel('Passwort').fill('lernen-lernen'); await b(desk, 'Anmelden').click();
+await desk.goto(s.url); await desk.getByLabel('E-Mail-Adresse').fill('sam@example.org'); await desk.getByLabel('Passwort').fill('lernen-lernen'); await desk.locator('form').getByRole('button', { name: 'Anmelden', exact: true }).click();
 await desk.getByText(/\d Fragen zum Aufwärmen/).waitFor(); await shot(desk, '10-browser-heute'); await b(desk, 'Einheit starten').click();
 for (let i = 0; i < 3; i++) await solve(desk);
 await shot(desk, '11-browser-frage'); await b(desk, 'Einheit unterbrechen').click();
@@ -52,11 +52,18 @@ await b(phone, 'Tagebuch').click(); await phone.getByLabel('Tagebucheintrag').fi
 await phone.getByText('Wahre Geschichte').waitFor(); await phone.getByText(/Notizen des Mentors/).click(); await phone.screenshot({ path: 'e2e/bilder/13-tagebuch.png', fullPage: true }); step('Mentor kommentiert, mit Notiz für sich und wahrer Geschichte');
 
 await phoneCtx.setOffline(true); await phone.reload(); await phone.getByText('Offline').waitFor();
-await b(phone, 'Tagebuch').click(); await phone.getByLabel('Tagebucheintrag').fill('GEHEIMNISVOLLER-TUKAN, im Flugzeug geschrieben'); await phone.getByRole('switch', { name: /Nur für mich/ }).check(); await b(phone, 'Speichern').click(); await phone.getByText(/warten? auf diesem/).waitFor();
+await b(phone, 'Tagebuch').click(); await phone.getByLabel('Tagebucheintrag').fill('GEHEIMNISVOLLER-TUKAN, im Flugzeug geschrieben'); await phone.getByRole('switch', { name: /Nur für mich/ }).check(); await b(phone, 'Speichern').click(); await phone.getByText(/wart(et|en) auf diesem/).waitFor();
 await b(phone, 'Heute').click(); await b(phone, 'Noch etwas weitermachen').click().catch(() => {}); await shot(phone, '14-offline'); await b(phone, 'Einheit unterbrechen').click();
-await phone.reload(); await phone.getByText(/warten? auf diesem/).waitFor(); await phoneCtx.setOffline(false); await phone.evaluate(() => dispatchEvent(new Event('online'))); await phone.getByText(/Offline/).waitFor({ state: 'detached' });
+await phone.reload(); await phone.getByText(/wart(et|en) auf diesem/).waitFor(); await phoneCtx.setOffline(false); await phone.evaluate(() => dispatchEvent(new Event('online'))); await phone.getByText(/Offline/).waitFor({ state: 'detached' });
 await desk.reload(); await b(desk, 'Tagebuch').click(); await desk.getByText('GEHEIMNISVOLLER-TUKAN').waitFor(); step('Abnahme 2: im Flugmodus geschrieben, danach auf beiden Geräten');
 await phone.waitForTimeout(800); assert(!s.seenByAi.join().includes('TUKAN'), 'Privater Eintrag darf keine KI erreichen'); assert(s.seenByAi.join().includes('erst verwechselt')); step('Abnahme 4: privater Eintrag in keiner KI-Anfrage');
+
+// Anmeldung läuft ab, während offline geschrieben wird
+await phoneCtx.setOffline(true); await b(phone, 'Tagebuch').click(); await phone.getByLabel('Tagebucheintrag').fill('Trotz Abmeldung nicht verloren'); await b(phone, 'Speichern').click(); await phone.getByText(/wart(et|en) auf diesem/).waitFor();
+await s.db.exec('DELETE FROM sessions'); await phoneCtx.setOffline(false); await phone.evaluate(() => dispatchEvent(new Event('online')));
+await phone.getByText('Deine Anmeldung ist abgelaufen').waitFor(); await phone.getByLabel('E-Mail-Adresse').fill('sam@example.org'); await phone.getByLabel('Passwort').fill('lernen-lernen'); await phone.locator('form').getByRole('button', { name: 'Anmelden', exact: true }).click();
+await b(phone, 'Tagebuch').click(); await phone.getByText('Trotz Abmeldung nicht verloren').waitFor(); for (let i = 0; i < 40 && !(await s.db.q(`SELECT 1 FROM diary WHERE text LIKE 'Trotz%'`)).length; i++) await phone.waitForTimeout(200);
+assert.equal((await s.db.q(`SELECT 1 FROM diary WHERE text LIKE 'Trotz%'`)).length, 1); step('Abgelaufene Anmeldung verliert keine Einträge');
 
 // Vier Tage zurückdatieren, damit Rückkehr und „gekonnt“ prüfbar werden
 await s.db.exec(`UPDATE attempts SET day=to_char(day::date-4,'YYYY-MM-DD'), at=to_char(at::timestamptz - interval '4 days','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'); UPDATE lessons SET done_on=to_char(done_on::date-4,'YYYY-MM-DD'); UPDATE items SET due=to_char(due::date-4,'YYYY-MM-DD') WHERE due IS NOT NULL; UPDATE diary SET day=to_char(day::date-4,'YYYY-MM-DD')`);

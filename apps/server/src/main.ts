@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { buildApp } from './app.ts';
-import { token } from './crypto.ts';
+import { resetPassword, token } from './crypto.ts';
 import { connect, migrate } from './db.ts';
 import { Notebook } from './notebook.ts';
 import { remind, setupPush } from './push.ts';
@@ -12,6 +12,11 @@ if (secret.length < 32) { console.error('APP_SECRET muss mindestens 32 Zeichen l
 
 const db = await connect(need('DATABASE_URL'));
 for (let i = 1; ; i++) try { await migrate(db); break; } catch (e) { if (i === 15) throw e; await new Promise(r => setTimeout(r, 2000)); }
+if (process.argv[2] === 'passwort') {
+  const p = await resetPassword(db, process.argv[3] ?? '');
+  console.log(p ? `Neues Passwort: ${p}\nBitte nach dem Anmelden in den Einstellungen ändern.` : 'Dieses Konto gibt es nicht.');
+  process.exit(p ? 0 : 1);
+}
 const push = await setupPush(db, env.PUSH_CONTACT || 'mailto:admin@example.com');
 const setupCode = env.SETUP_CODE || token().slice(0, 12);
 if (!env.SETUP_CODE && !(await db.q('SELECT 1 FROM users LIMIT 1')).length) console.log(`\nEinrichtungscode für das erste Konto: ${setupCode}\n`);

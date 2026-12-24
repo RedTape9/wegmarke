@@ -1,0 +1,27 @@
+name: Prüfen
+on: { push: { branches: [main] }, pull_request: {} }
+permissions: { contents: read }
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run check
+  android:
+    runs-on: ubuntu-latest
+    needs: tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npm run android -w apps/web
+      - run: ./gradlew assembleDebug
+        working-directory: apps/web/android
+      - uses: actions/upload-artifact@v4
+        with: { name: wegmarke-debug-apk, path: apps/web/android/app/build/outputs/apk/debug/app-debug.apk }

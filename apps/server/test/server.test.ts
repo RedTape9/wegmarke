@@ -1,6 +1,7 @@
 import { addDays } from '@wegmarke/core';
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { resetPassword } from '../src/crypto.ts';
 import { remind } from '../src/push.ts';
 import { assertPublicUrl, isPrivateIp, reachable } from '../src/net.ts';
 import { rankPassages } from '../src/notebook.ts';
@@ -26,6 +27,15 @@ describe('Konten', () => {
     expect((await c('POST', '/sync', { ops: [] })).status).toBe(200);
     await c('POST', '/logout');
     expect((await c('POST', '/sync', { ops: [] })).status).toBe(401);
+  });
+  it('ändert und ersetzt Passwörter und meldet andere Geräte ab', async () => {
+    const login = async (password: string) => (await s.client()('POST', '/login', { email: 'anna@example.org', password }));
+    const other = s.client((await login('sehr-geheim-1')).body.token);
+    expect((await anna('POST', '/account/password', { old: 'falsch', password: 'neues-passwort' })).status).toBe(403);
+    expect((await anna('POST', '/account/password', { old: 'sehr-geheim-1', password: 'neues-passwort' })).status).toBe(200);
+    expect([(await other('GET', '/export')).status, (await anna('GET', '/export')).status, (await login('sehr-geheim-1')).status]).toEqual([401, 200, 401]);
+    const p = await resetPassword(s.db, 'Anna@example.org');
+    expect([(await anna('GET', '/export')).status, (await login(p!)).status, await resetPassword(s.db, 'niemand@example.org')]).toEqual([401, 200, null]);
   });
   it('speichert Schlüssel verschlüsselt und gibt sie nie heraus', async () => {
     const [row] = await s.db.q('SELECT key_enc FROM ai_config');

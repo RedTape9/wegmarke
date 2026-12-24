@@ -204,6 +204,14 @@ export async function buildApp(d: Deps) {
     });
     api.post('/logout', async req => { await db.q('DELETE FROM sessions WHERE token_hash=$1', [sha(req.headers.authorization!.slice(7))]); return { ok: true }; });
     api.get('/export', async req => ({ exportedAt: new Date().toISOString(), ...(await state(req.userId)) }));
+    api.post('/account/password', strict, async req => {
+      const b = z.object({ old: z.string().max(200), password: credentials.shape.password }).parse(req.body);
+      const [u] = await db.q('SELECT password_hash FROM users WHERE id=$1', [req.userId]);
+      if (!(await checkPassword(b.old, u!.password_hash))) throw new UserError(403, 'passwort', 'Das bisherige Passwort stimmt nicht.');
+      await db.q('UPDATE users SET password_hash=$2 WHERE id=$1', [req.userId, await hashPassword(b.password)]);
+      await db.q('DELETE FROM sessions WHERE user_id=$1 AND token_hash<>$2', [req.userId, sha(req.headers.authorization!.slice(7))]);
+      return { ok: true };
+    });
     api.post('/account/delete', strict, async req => {
       const [u] = await db.q('SELECT password_hash FROM users WHERE id=$1', [req.userId]);
       if (!(await checkPassword(z.object({ password: z.string().max(200) }).parse(req.body).password, u!.password_hash))) throw new UserError(403, 'passwort', 'Das Passwort stimmt nicht.');

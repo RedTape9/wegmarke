@@ -22,7 +22,7 @@ function AiSettings() {
 
 export function Settings() {
   const s = useStore().state!, x = s.user.settings, patch = (p: Partial<typeof x>) => void act({ type: 'settings', patch: p }), here = x.reminderDevice === deviceId;
-  const [invite, setInvite] = useState(''), [pw, setPw] = useState('');
+  const [invite, setInvite] = useState(''), [pw, setPw] = useState(''), [np, setNp] = useState({ old: '', password: '', ok: false });
   return <><h1>{T('Einstellungen')}</h1>
     <section className="card"><h2>{T('Mentor')}</h2><div className="stack"><Field label={T('Dein Name')}><input defaultValue={x.name} maxLength={60} onBlur={e => patch({ name: e.target.value })} /></Field>
       <Field label={T('Ton')}><Choice<Tone> label={T('Ton')} value={x.tone} set={tone => patch({ tone })} options={[['ruhig', T('ruhig')], ['locker', T('locker')], ['fordernd', T('fordernd')]]} /></Field>
@@ -37,6 +37,7 @@ export function Settings() {
     {s.user.isAdmin && <section className="card"><h2>{T('Jemanden einladen')}</h2><p className="muted">{T('Der Link gilt einmal und 14 Tage lang.')}</p>{invite && <p className="code">{invite}</p>}<Go run={async () => setInvite(`${native ? auth.server : location.origin}/?einladung=${(await api('POST', '/invites')).code}`)}>{T('Einladungslink erstellen')}</Go></section>}
     <section className="card"><h2>{T('Deine Daten')}</h2><p className="muted">{s.user.email}</p><Go run={async () => saveFile('wegmarke-daten.json', JSON.stringify(await api('GET', '/export'), null, 2), 'application/json')}>{T('Alle Daten herunterladen')}</Go>
       <Go run={async () => { await sync().catch(() => { throw new Error(T('Gerade offline. Melde dich später ab, sonst gehen Änderungen verloren.')); }); await api('POST', '/logout').catch(() => {}); await signOut(); }}>{T('Abmelden')}</Go>
+      <details className="edit"><summary>{T('Passwort ändern')}</summary><Field label={T('Bisheriges Passwort')}><input type="password" autoComplete="current-password" value={np.old} onChange={e => setNp({ ...np, old: e.target.value })} /></Field><Field label={T('Neues Passwort')} hint={T('Mindestens 10 Zeichen. Andere Geräte werden abgemeldet.')}><input type="password" autoComplete="new-password" value={np.password} onChange={e => setNp({ ...np, password: e.target.value })} /></Field><Go disabled={!np.old || np.password.length < 10} run={async () => { await api('POST', '/account/password', { old: np.old, password: np.password }); setNp({ old: '', password: '', ok: true }); }}>{T('Passwort ändern')}</Go>{np.ok && <p className="fine" role="status">{T('Geändert.')}</p>}</details>
       <details className="edit"><summary>{T('Konto löschen')}</summary><p>{T('Löscht alles endgültig: Ziele, Antworten, Tagebuch und Quellen.')}</p><Field label={T('Passwort zur Bestätigung')}><input type="password" autoComplete="current-password" value={pw} onChange={e => setPw(e.target.value)} /></Field><Go kind="danger" disabled={!pw} run={async () => { await api('POST', '/account/delete', { password: pw }); await signOut(); }}>{T('Konto endgültig löschen')}</Go></details></section>
     <p className="muted small">{T('Wegmarke ist freie Software (MIT-Lizenz). KI-Antworten können falsch sein. Kein Ersatz für ärztliche, rechtliche oder psychologische Beratung.')}</p></>;
 }

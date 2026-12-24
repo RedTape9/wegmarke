@@ -50,7 +50,8 @@ export function sync(active = false): Promise<void> {
         publish({ online: true, ...(r.rejected.length ? { notice: r.rejected[0]!.message } : {}) });
       } while (again || queue.length);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) await signOut();
+      // Anmeldung abgelaufen: Daten und vorgemerkte Änderungen bleiben auf dem Gerät.
+      if (e instanceof ApiError && e.status === 401) { localStorage.removeItem('token'); publish({ notice: '' }); }
       else publish({ online: !(e instanceof ApiError && e.status === 0) });
       throw e;
     } finally { running = null; }
@@ -82,7 +83,12 @@ export async function start() {
   if (auth.token) await refresh();
 }
 export const refresh = () => sync(true).then(catchUp).catch(() => {});
-export async function signIn(token: string) { auth.set(token); await sync(true); }
+export async function signIn(token: string, email: string) {
+  // Ein anderes Konto darf nie die Einträge des vorigen übertragen bekommen.
+  if (base ? base.user.email !== email.trim().toLowerCase() : queue.length) await signOut();
+  auth.set(token);
+  await sync(true);
+}
 export async function signOut() {
   localStorage.removeItem('token');
   base = null; queue = [];

@@ -19,11 +19,11 @@
 5. Links auf interne Adressen als Quelle: werden abgelehnt (Task 5).
 
 ## Tasks
-- [ ] **1 core: Regeln** `mastery.ts` itemMastery(attempts), conceptStatus; `schedule.ts` nextState(state, attempt), Rating; `calendar.ts` buildCalendar, weekProgress, unitKind; `reminders.ts` reminderDays; `planner.ts` buildWeekPlan, buildSession; `privacy.ts` visibleToMentor; `leak.ts` leaksAnswer. Tests: je Regel mit exakten Werten der Spec.
-- [ ] **2 core: Geschichten** `stories.ts` 20 Einträge {id, person, title, text, tags, source}; pickStory(tag, seen). Test: 20 eindeutige, jede mit https-Quelle.
-- [ ] **3 server: Konten, Daten, Abgleich** Migration, Einladungen, Sitzungen, /state, /sync (idempotent), Tagebuch, Export, Löschen. Tests gegen echtes PostgreSQL-Verhalten (PGlite).
-- [ ] **4 server: Mentor** KI-Zugang (OpenRouter, Gemini), Budget, Plan, Lektion, Bewertung, Hinweis-Gespräch, Tagebuchkommentar. Tests mit falscher KI, darunter 50 Gespräche gegen Lösungsverrat.
-- [ ] **5 server: Open Notebook** Notizbuch je Ziel, Quellen, Suche nur im eigenen Notizbuch, Löschen. Tests mit Attrappe, dazu Probelauf gegen echte Instanz.
-- [ ] **6 web: Oberfläche** Anmeldung, Ziel anlegen, Heute, Einheit, Tagebuch, Kalender, Können, Quellen, Einstellungen; offline über Dexie.
-- [ ] **7 android** Capacitor, Diktat-Plugin (auch nur auf dem Gerät), lokale Erinnerungen, Vorlesen, APK.
-- [ ] **8 Betrieb und Abnahme** Docker Compose, Anleitung, Browser-Durchlauf der Abnahmeliste, ChatGPT-Plus-Vorabtest als Skript.
+- [x] **1 core: Regeln** `mastery.ts` itemMastery(attempts), conceptStatus; `schedule.ts` nextState(state, attempt), Rating; `calendar.ts` buildCalendar, weekProgress, unitKind; `reminders.ts` reminderDays; `planner.ts` buildWeekPlan, buildSession; `privacy.ts` visibleToMentor; `leak.ts` leaksAnswer. Tests: je Regel mit exakten Werten der Spec.
+- [x] **2 core: Geschichten** `stories.ts` 20 Einträge {id, person, title, text, tags, source}; pickStory(tag, seen). Test: 20 eindeutige, jede mit https-Quelle.
+- [x] **3 server: Konten, Daten, Abgleich** Migration, Einladungen, Sitzungen, /state, /sync (idempotent), Tagebuch, Export, Löschen. Tests gegen echtes PostgreSQL-Verhalten (PGlite).
+- [x] **4 server: Mentor** KI-Zugang (OpenRouter, Gemini), Budget, Plan, Lektion, Bewertung, Hinweis-Gespräch, Tagebuchkommentar. Tests mit falscher KI, darunter 50 Gespräche gegen Lösungsverrat.
+- [x] **5 server: Open Notebook** Notizbuch je Ziel, Quellen, Suche nur im eigenen Notizbuch, Löschen. Tests mit Attrappe, dazu Probelauf gegen echte Instanz.
+- [x] **6 web: Oberfläche** Anmeldung, Ziel anlegen, Heute, Einheit, Tagebuch, Kalender, Können, Quellen, Einstellungen; offline über Dexie.
+- [x] **7 android** Capacitor, Diktat-Plugin (auch nur auf dem Gerät), lokale Erinnerungen, Vorlesen, APK.
+- [x] **8 Betrieb und Abnahme** Docker Compose, Anleitung, Browser-Durchlauf der Abnahmeliste, ChatGPT-Plus-Vorabtest als Skript.
