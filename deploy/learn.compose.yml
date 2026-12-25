@@ -1,0 +1,55 @@
+# Betrieb hinter dem vorhandenen Traefik (Docker Manager). Kein Dienst öffnet einen Port nach außen.
+services:
+  app:
+    image: ghcr.io/redtape9/wegmarke:latest
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://wegmarke:${DB_PASSWORD}@db:5432/wegmarke
+      APP_SECRET: ${APP_SECRET}
+      SETUP_CODE: ${SETUP_CODE}
+      PUSH_CONTACT: ${PUSH_CONTACT}
+      TRUST_PROXY: "true"
+      OPEN_NOTEBOOK_URL: http://open_notebook:5055
+      OPEN_NOTEBOOK_PASSWORD: ${OPEN_NOTEBOOK_PASSWORD}
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [innen, web]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=wegmarke_web
+      - traefik.http.routers.wegmarke.rule=Host(`learn.redtape.tech`)
+      - traefik.http.routers.wegmarke.entrypoints=websecure
+      - traefik.http.routers.wegmarke.tls.certresolver=letsencrypt
+      - traefik.http.services.wegmarke.loadbalancer.server.port=3000
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: wegmarke, POSTGRES_DB: wegmarke, POSTGRES_PASSWORD: "${DB_PASSWORD}" }
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U wegmarke"], interval: 5s, retries: 20 }
+    networks: [innen]
+  open_notebook:
+    image: lfnovo/open_notebook:v1-latest
+    restart: unless-stopped
+    environment:
+      OPEN_NOTEBOOK_PASSWORD: ${OPEN_NOTEBOOK_PASSWORD}
+      OPEN_NOTEBOOK_ENCRYPTION_KEY: ${OPEN_NOTEBOOK_ENCRYPTION_KEY}
+      SURREAL_URL: ws://surrealdb:8000/rpc
+      SURREAL_USER: root
+      SURREAL_PASSWORD: ${SURREAL_PASSWORD}
+      SURREAL_NAMESPACE: open_notebook
+      SURREAL_DATABASE: open_notebook
+    volumes: ["notebook:/app/data"]
+    depends_on: [surrealdb]
+    networks: [innen]
+  surrealdb:
+    image: surrealdb/surrealdb:v2
+    restart: unless-stopped
+    user: root
+    command: ["start", "--log", "info", "--user", "root", "--pass", "${SURREAL_PASSWORD}", "rocksdb:/mydata/mydatabase.db"]
+    volumes: ["surreal:/mydata"]
+    networks: [innen]
+networks:
+  innen: {}
+  web: { name: wegmarke_web }
+volumes: { db: {}, notebook: {}, surreal: {} }
