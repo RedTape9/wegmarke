@@ -1,7 +1,7 @@
 # Betrieb hinter dem vorhandenen Traefik (Docker Manager). Kein Dienst öffnet einen Port nach außen.
 services:
   app:
-    image: ghcr.io/redtape9/wegmarke:latest
+    image: ghcr.io/redtape9/wegmarke-server:latest
     restart: unless-stopped
     environment:
       DATABASE_URL: postgres://wegmarke:${DB_PASSWORD}@db:5432/wegmarke

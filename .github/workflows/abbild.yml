@@ -14,4 +14,4 @@ jobs:
       - uses: docker/login-action@v3
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
       - uses: docker/build-push-action@v6
-        with: { context: ., push: true, tags: "ghcr.io/redtape9/wegmarke:latest,ghcr.io/redtape9/wegmarke:${{ github.sha }}", labels: "org.opencontainers.image.source=https://github.com/${{ github.repository }}", cache-from: type=gha, cache-to: "type=gha,mode=max" }
+        with: { context: ., push: true, tags: "ghcr.io/redtape9/wegmarke-server:latest,ghcr.io/redtape9/wegmarke-server:${{ github.sha }}", labels: "org.opencontainers.image.source=https://github.com/${{ github.repository }}", cache-from: type=gha, cache-to: "type=gha,mode=max" }
